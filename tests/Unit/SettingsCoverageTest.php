@@ -31,7 +31,7 @@ final class SettingsCoverageTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->templatePath = FS_FOLDER . '/plugins/factura_pdf1/themes/AdminLTE/view/admin/factura_pdf1/settings.html.twig';
+        $this->templatePath = FS_FOLDER . '/plugins/factura_pdf1/view/admin/factura_pdf1/settings.html.twig';
     }
 
     public function testKnownSettingsMatchUpstreamKeys(): void

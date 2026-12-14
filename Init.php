@@ -42,8 +42,38 @@ class Init
     public function init(): void
     {
         require_once __DIR__ . '/composer_autoload.php';
-        $this->runSettingsUpgrade();
-        $this->ensureGestorRoleIfMissing();
+
+        $stamp = \FSFramework\Core\Boot\BootStamp::class;
+        if (self::$settingsServiceForTests !== null || self::$gestorRoleServiceForTests !== null || !class_exists($stamp)) {
+            // Tests with doubles, and cores without BootStamp: every request, as before.
+            $this->runSettingsUpgrade();
+            $this->ensureGestorRoleIfMissing();
+            return;
+        }
+
+        // The settings upgrade and the role check cost ~4 queries (one of them
+        // on information_schema) and only change on a deploy: once per plugin
+        // version, re-checked hourly as a safety net. A failed step leaves no
+        // stamp, so the next request retries.
+        try {
+            $stamp::instance()->run('factura_pdf1_boot', self::bootFingerprint(), function (): void {
+                $this->runSettingsUpgrade();
+                if (!$this->ensureGestorRoleIfMissing()) {
+                    throw new \RuntimeException('gestor role not ensured');
+                }
+            });
+        } catch (\Throwable $e) {
+            error_log('[factura_pdf1] boot: ' . $e->getMessage());
+        }
+    }
+
+    /** Plugin version plus the settings schema version: a change re-runs the boot steps. */
+    public static function bootFingerprint(): string
+    {
+        $ini = @parse_ini_file(__DIR__ . '/fsframework.ini');
+        $version = is_array($ini) ? (string) ($ini['version'] ?? '') : '';
+
+        return $version . '|settings:' . SettingsService::IN_CODE_VERSION;
     }
 
     /**
@@ -54,29 +84,38 @@ class Init
         self::runGestorRoleEnsure();
     }
 
-    private function ensureGestorRoleIfMissing(): void
+    /** @return bool whether the role is known to exist (or tests replaced the service) */
+    private function ensureGestorRoleIfMissing(): bool
     {
         if (self::$gestorRoleServiceForTests !== null) {
-            return;
+            return true;
         }
 
         try {
             $gateway = new LegacyRolePermissionsGateway();
-            if (!$gateway->roleExists(GestorProgramaRoleDefinition::CODROL)) {
-                self::runGestorRoleEnsure();
+            if ($gateway->roleExists(GestorProgramaRoleDefinition::CODROL)) {
+                return true;
             }
+
+            return self::runGestorRoleEnsure();
         } catch (\Throwable $e) {
             error_log('[factura_pdf1] GestorProgramaRoleService: ' . $e->getMessage());
+
+            return false;
         }
     }
 
-    private static function runGestorRoleEnsure(): void
+    private static function runGestorRoleEnsure(): bool
     {
         try {
             $service = self::$gestorRoleServiceForTests ?? new GestorProgramaRoleService(new LegacyRolePermissionsGateway());
             $service->ensure();
+
+            return true;
         } catch (\Throwable $e) {
             error_log('[factura_pdf1] GestorProgramaRoleService: ' . $e->getMessage());
+
+            return false;
         }
     }
 

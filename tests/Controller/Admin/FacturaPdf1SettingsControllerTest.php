@@ -142,7 +142,7 @@ final class FacturaPdf1SettingsControllerTest extends TestCase
 
     public function testAdminTemplateExistsWithCsrfField(): void
     {
-        $path = FS_FOLDER . '/plugins/factura_pdf1/themes/AdminLTE/view/admin/factura_pdf1/settings.html.twig';
+        $path = FS_FOLDER . '/plugins/factura_pdf1/view/admin/factura_pdf1/settings.html.twig';
         $this->assertFileExists($path);
         $contents = (string) file_get_contents($path);
         $this->assertStringContainsString('csrf_field()', $contents);

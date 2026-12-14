@@ -122,18 +122,20 @@ final class SettingsService
     {
         $row = $this->resolveModel()->getByName(self::ROW_NAME);
         if ($row === false) {
-            return $this->defaults();
+            $merged = $this->defaults();
+        } else {
+            $stored = $this->decodeJson($row->settings_json);
+            $version = $row->current_version;
+
+            if ($version < self::IN_CODE_VERSION) {
+                $stored = $this->applyMigrations($stored, $version);
+                $this->persist($stored, self::IN_CODE_VERSION);
+            }
+
+            $merged = $this->mergeWithDefaults($stored);
         }
 
-        $stored = $this->decodeJson($row->settings_json);
-        $version = $row->current_version;
-
-        if ($version < self::IN_CODE_VERSION) {
-            $stored = $this->applyMigrations($stored, $version);
-            $this->persist($stored, self::IN_CODE_VERSION);
-        }
-
-        $merged = $this->mergeWithDefaults($stored);
+        // Comes from the impresion settings, not from this row: also without a stored row.
         $merged['print_dto'] = ImpresionSettingsReader::isPrintDtoEnabled();
 
         return $merged;

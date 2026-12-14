@@ -195,7 +195,10 @@ class RelatedModelsLoader
 
     private static function almacenClassAvailable(): bool
     {
-        return self::tryRequireClass('almacen', 'business_data');
+        // The model moved from business_data to catalogo_core; older installs
+        // still ship it in business_data.
+        return self::tryRequireClass('almacen', 'catalogo_core')
+            || self::tryRequireClass('almacen', 'business_data');
     }
 
     private static function cuentaBancoClienteClassAvailable(): bool
